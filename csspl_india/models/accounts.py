@@ -45,6 +45,27 @@ class AccountMoveInherit(models.Model):
     tds_amount = fields.Float(string="TDS")
     batch_payment_id = fields.Many2one(related='origin_payment_id.batch_payment_id')
 
+    @api.depends('move_type', 'reversed_entry_id', 'state', 'invoice_date', 'invoice_line_ids.tax_ids', 'checked')
+    def _compute_l10n_in_reversed_entry_warning(self):
+        for move in self:
+            if (
+                    move.country_code == 'IN'
+                    and move.l10n_in_gst_efiling_feature_enabled
+                    and move.move_type == 'out_refund'
+                    and move.invoice_date
+                    and move.reversed_entry_id
+                    and move.invoice_line_ids.tax_ids
+                    and (move.state == 'draft' or (move.state == 'posted' and not move.checked))
+            ):
+                original_date = move.reversed_entry_id.invoice_date or move.reversed_entry_id.date
+                if original_date:
+                    move.l10n_in_reversed_entry_warning = original_date < move._l10n_in_get_fiscal_year_start_date(
+                        move.company_id, move.invoice_date)
+                else:
+                    move.l10n_in_reversed_entry_warning = False
+            else:
+                move.l10n_in_reversed_entry_warning = False
+
     @api.constrains('line_ids', 'invoice_line_ids')
     def _check_non_zero_entries(self):
         for move in self:
@@ -115,7 +136,6 @@ class AccountMoveInherit(models.Model):
     def onchange_gstin_id(self):
         domain = []
         if self.move_type == "out_invoice" or self.move_type == "out_refund":
-            print('entereddddddddd...........')
             domain = [('l10n_in_gstin_partner_id.vat', '=', self.gstin_id.vat), ('type', '=', 'sale')]
             journal_ids = self.env['account.journal'].search([("l10n_in_gstin_partner_id", '=', self.gstin_id.id),
                                                               ('type', '=', 'sale')])
@@ -139,12 +159,6 @@ class AccountMoveInherit(models.Model):
 
         # domain.append(('id', 'in', self.suitable_journal_ids.ids))
         return {'domain': {'journal_id': domain}}
-
-    # onchange for Place of Supply
-    # @api.onchange('journal_id')
-    # def onchange_journal_id(self):
-    #     if self.journal_id:
-    #         self.l10n_in_state_id = self.partner_id.state_id
 
     # For Tax Calculation
     @api.depends('tax_totals')
@@ -216,57 +230,6 @@ class AccountMoveInherit(models.Model):
             if self.analytic_distribution_journal_id:
                 line.analytic_distribution = {self.analytic_distribution_journal_id.id: 100}
 
-    # auto populate analytic account in account lines on change of analytic account field
-    # CODE FOR ANALYTIC ACCOUNT IN DEBBTORS
-    # def write(self, vals):
-    #     res = super(AccountMoveInherit, self).write(vals)
-    #     if vals.get('analytic_distribution_journal_id') or vals.get('analytic_distribution_id'):
-    #         for rec in self:
-    #             analytic_list = []
-    #             for invoice_line in rec.invoice_line_ids:
-    #                 if invoice_line.analytic_distribution:
-    #                     if rec.line_ids:
-    #                         for line in rec.line_ids:
-    #                             if line._origin.analytic_distribution:
-    #                                 if line._origin.account_id:
-    #                                     if line._origin.account_id.account_type == "income":
-    #                                         if line._origin not in analytic_list:
-    #                                             analytic_list.append(line._origin)
-    #
-    #             debtor_analytic_lines = []
-    #             for analytic in analytic_list:
-    #                 analytic_distribution_dict = {}
-    #                 analytic_distribution = analytic.analytic_distribution
-    #                 # if len(analytic_distribution) > 1:
-    #                 for analytic_dist_key, analytic_dist_value in analytic_distribution.items():
-    #                     analytic_credit_with_taxes = analytic_value_with_percent = 0
-    #                     analytic_credit_with_taxes = analytic.credit + ((analytic.credit * analytic.tax_ids.amount) / 100)
-    #                     analytic_value_with_percent = ((analytic_credit_with_taxes / rec.amount_total) * 100)
-    #                     analytic_distribution[analytic_dist_key] = analytic_value_with_percent
-    #                     analytic_distribution_dict.update(analytic_distribution)
-    #                     if analytic_distribution_dict not in debtor_analytic_lines:
-    #                         debtor_analytic_lines.append(analytic_distribution_dict)
-    #                 # else:
-    #                 #     analytic_distribution_dict.update(analytic_distribution)
-    #                 #     if analytic_distribution_dict not in debtor_analytic_lines:
-    #                 #         debtor_analytic_lines.append(analytic_distribution_dict)
-    #             # count_debtors = list(filter(lambda x: x._origin.account_id.account_type == "asset_receivable", rec.line_ids))
-    #
-    #             final_analytic_dict_values = {}
-    #             for analytic_line in debtor_analytic_lines:
-    #                 # for line in rec.line_ids:
-    #                 #     if line._origin.account_id.account_type == "asset_receivable":
-    #                 for analytic_key, analytic_value in analytic_line.items():
-    #                     if analytic_key not in final_analytic_dict_values:
-    #                         final_analytic_dict_values[analytic_key] = analytic_value / len(analytic_line)
-    #                     else:
-    #                         final_analytic_dict_values[analytic_key] += analytic_value / len(analytic_line)
-    #
-    #             for line in rec.line_ids:
-    #                 if line._origin.account_id.account_type == "asset_receivable":
-    #                     line._origin['analytic_distribution'] = final_analytic_dict_values
-    #     return res
-
     def cal_hsn_summary(self):
         hsn_code_dict = dict()
         for move_line in self.invoice_line_ids:
@@ -322,22 +285,6 @@ class AccountMoveInherit(models.Model):
                         raise ValidationError('Invoice line for account %s requires an analytic distribution.'
                                               % line.account_id.display_name)
         return res
-
-    @api.depends('move_type', 'reversed_entry_id', 'state', 'invoice_date', 'invoice_line_ids.tax_ids', 'checked')
-    def _compute_l10n_in_reversed_entry_warning(self):
-        safe_moves = self.filtered(lambda m: not (
-                m.country_code == 'IN'
-                and m.l10n_in_gst_efiling_feature_enabled
-                and m.move_type == 'out_refund'
-                and m.invoice_date
-                and m.reversed_entry_id
-                and not m.reversed_entry_id.invoice_date
-        ))
-        unsafe_moves = self - safe_moves
-        if safe_moves:
-            super(AccountMoveInherit, safe_moves)._compute_l10n_in_reversed_entry_warning()
-        for move in unsafe_moves:
-            move.l10n_in_reversed_entry_warning = False
 
 
 class AccountMoveLineInherit(models.Model):
