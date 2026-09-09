@@ -323,6 +323,22 @@ class AccountMoveInherit(models.Model):
                                               % line.account_id.display_name)
         return res
 
+    @api.depends('move_type', 'reversed_entry_id', 'state', 'invoice_date', 'invoice_line_ids.tax_ids', 'checked')
+    def _compute_l10n_in_reversed_entry_warning(self):
+        safe_moves = self.filtered(lambda m: not (
+                m.country_code == 'IN'
+                and m.l10n_in_gst_efiling_feature_enabled
+                and m.move_type == 'out_refund'
+                and m.invoice_date
+                and m.reversed_entry_id
+                and not m.reversed_entry_id.invoice_date
+        ))
+        unsafe_moves = self - safe_moves
+        if safe_moves:
+            super(AccountMoveInherit, safe_moves)._compute_l10n_in_reversed_entry_warning()
+        for move in unsafe_moves:
+            move.l10n_in_reversed_entry_warning = False
+
 
 class AccountMoveLineInherit(models.Model):
     _inherit = 'account.move.line'
