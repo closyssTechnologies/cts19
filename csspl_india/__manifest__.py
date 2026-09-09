@@ -7,7 +7,7 @@
     'category': 'Productivity',
     'website': 'https://www.odoomates.tech',
     'depends': ['base', 'account', 'account_reports', 'accountant', 'account_batch_payment', 'purchase', 'analytic',
-                'contacts', 'account_followup', 'account_accountant_batch_payment', 'report_xlsx'],
+                'contacts', 'account_followup', 'account_accountant_batch_payment', 'report_xlsx', 'l10n_in_reports'],
     'license': 'LGPL-3',
     'application': True,
     'data': [
