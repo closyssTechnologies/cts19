@@ -1741,6 +1741,8 @@ class ResPartnerInherit(models.Model):
 class PurchaseInherit(models.Model):
     _inherit = 'purchase.order'
 
+    ship_to = fields.Many2one('res.partner', 'Ship To')
+
     def _compute_total_claimable_amt_words(self, amount):
         for rec in self:
             return num2words(str(amount), lang='en_IN').replace('and', '').replace('point', 'and').replace(

@@ -33,6 +33,7 @@
         'wizard/import_contact_bank.xml',
         'reports/missing_data.xml',
         'reports/journal_voucher.xml',
+        'reports/purchase_order_ship_to.xml',
         'views/account.xml',
         'views/res_partner.xml',
         'reports/purchase_order.xml',
