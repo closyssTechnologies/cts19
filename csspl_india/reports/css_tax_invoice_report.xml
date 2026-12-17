@@ -287,12 +287,13 @@
                                             </center>
                                         </td>
 
-                                        <td style="border: 1px solid" class="text-center">
+                                        <td style="border: 1px solid; padding: 5px;" class="text-center">
                                             <center>
-                                                <span t-esc="line.product_id.name or line.name" class="content_text"/>
+                                                <span t-esc="line.name or line.product_id.display_name"
+                                                      class="content_text"
+                                                      style="white-space: pre-line;"/>
                                             </center>
                                         </td>
-
                                         <td style="border: 1px solid" class="text-center">
                                             <center>
                                                 <span t-esc="line.l10n_in_hsn_code or line.product_id.l10n_in_hsn_code or line.product_id.product_tmpl_id.l10n_in_hsn_code or ''"
