@@ -759,7 +759,7 @@ class AccountBatchPaymentInherit(models.Model):
                 payment.batch_payment_id = False
                 payment.action_cancel()
 
-            template = self.env.ref('csspl_india.mail_template_of_batch_rejection')
+            template = self.env.ref('csspl_india.mail_template_of_batch_rejection', raise_if_not_found=False)
             if move.payment_ids:
                 requestors = move.payment_ids.mapped('request_by')
             else:
@@ -770,11 +770,12 @@ class AccountBatchPaymentInherit(models.Model):
                 'singhpooja@cssindia.in',
             ])
             emails = ','.join(set(email_list))
-            if emails:
-                template.email_to = emails
-            else:
-                template.email_to = False
-            template.send_mail(move.id, force_send=True)
+            if template:
+                template.sudo().send_mail(
+                    move.id,
+                    force_send=True,
+                    email_values={'email_to': emails or False},
+                )
             move.message_post(body="Mail has been sent to: %s" % (emails or "No recipients"))
 
     def action_draft(self):

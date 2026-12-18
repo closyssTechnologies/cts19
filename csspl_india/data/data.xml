@@ -23,7 +23,7 @@
             <field name="body_html" type="html">
                 <div style="margin: 0px; padding: 0px;">
                     <p style="margin: 0px; padding: 0px; font-size: 13px;">
-                        Hello <t t-out="object.cancelled_payments_ids.mapped('request_by')">Brandon Freeman</t>,
+                        Hello <t t-out="', '.join(object.cancelled_payments_ids.mapped('request_by.name')) or 'Team'">Brandon Freeman</t>,
                         <br/>
                         <br/>
                         With Reference to the request you raised, Your Batch <b><span t-out="object.name"/></b> has been rejected

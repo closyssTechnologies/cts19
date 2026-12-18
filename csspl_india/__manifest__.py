@@ -11,6 +11,7 @@
     'license': 'LGPL-3',
     'application': True,
     'data': [
+        'data/data.xml',
         'security/ir.model.access.csv',
         'security/security.xml',
         'views/accounts.xml',
